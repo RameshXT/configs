@@ -12,6 +12,7 @@ _aws_pick_session() {
           smaitic) label="Smaitic Labs" ;;
           smaitik) label="Smaitic Venture Stage" ;;
           smaitik-prod) label="Smaitic Venture Prod" ;;
+          smaitik-obs) label="SVPL Observability" ;;
           *) label="$name" ;;
         esac
       fi
@@ -120,6 +121,9 @@ _aws_pick_switch_type() {
 _aws_resolve_session() {
   local s_lower=$(echo "$*" | tr '[:upper:]' '[:lower:]')
   case "$s_lower" in
+    *obs*|*observability*|*smaitik-obs*|*svpl-obs*)
+      echo "smaitik-obs"
+      ;;
     *prod*|*production*|*smaitik-prod*|*svpl-prod*)
       echo "smaitik-prod"
       ;;
@@ -160,6 +164,7 @@ _aws_get_display_name() {
     smaitic) echo "Smaitic Labs" ;;
     smaitik) echo "Smaitic Venture Stage" ;;
     smaitik-prod) echo "Smaitic Venture Prod" ;;
+    smaitik-obs) echo "SVPL Observability" ;;
     *) echo "$session" ;;
   esac
 }
@@ -311,6 +316,8 @@ _aws_resolve_profile() {
          [ "$t_lower" = "power" -a "${r_lower}" = "poweruseraccess" ] || \
          [ "$t_lower" = "read" -a "${r_lower}" = "readonlyaccess" ] || \
          [ "$t_lower" = "lead" -a "${r_lower}" = "leaduseraccess" ] || \
+         [ "$t_lower" = "ops" -a "${r_lower}" = "productionoperations" ] || \
+         [ "$t_lower" = "prodops" -a "${r_lower}" = "productionoperations" ] || \
          [ "$t_lower" = "admin" -a "${r_lower}" = "administratoraccess" ]; then
         is_match=1
       fi
@@ -378,6 +385,8 @@ _aws_resolve_profile() {
          [ "$t_lower" = "power" -a "$r_lower" = "poweruseraccess" ] || \
          [ "$t_lower" = "read" -a "$r_lower" = "readonlyaccess" ] || \
          [ "$t_lower" = "lead" -a "$r_lower" = "leaduseraccess" ] || \
+         [ "$t_lower" = "ops" -a "$r_lower" = "productionoperations" ] || \
+         [ "$t_lower" = "prodops" -a "$r_lower" = "productionoperations" ] || \
          [ "$t_lower" = "admin" -a "$r_lower" = "administratoraccess" ]; then
         r_match="$r"
         break
@@ -387,7 +396,7 @@ _aws_resolve_profile() {
     if [ -n "$r_match" ]; then
       local def_region
       case "$target_sess" in
-        smaitik|smaitik-prod) def_region="us-east-2" ;;
+        smaitik|smaitik-prod|smaitik-obs) def_region="us-east-2" ;;
         *) def_region="ap-south-1" ;;
       esac
       matched_prof=$(_aws_ensure_profile_for_role "$target_sess" "$r_match" "$def_region")
@@ -453,7 +462,7 @@ _aws_fetch_kubeconfig() {
 
   if [ -z "$region" ]; then
     case "$session" in
-      smaitik|smaitik-prod) region="us-east-2" ;;
+      smaitik|smaitik-prod|smaitik-obs) region="us-east-2" ;;
       *) region="ap-south-1" ;;
     esac
   fi
@@ -471,6 +480,12 @@ _aws_fetch_kubeconfig() {
     case "$session" in
       smaitik) target_cluster="smaitik-engineering" ;;
       smaitik-prod) target_cluster="smaitik-production" ;;
+      smaitik-obs)
+        unset KUBECONFIG
+        rm -f "$HOME/.aws/last-kubeconfig"
+        echo "No EKS clusters found in $region ($disp_name)."
+        return 0
+        ;;
       *) target_cluster="smaitic-production" ;;
     esac
   elif [ ${#cluster_list[@]} -eq 1 ]; then
@@ -670,6 +685,7 @@ _aws_fetch_dynamic_roles() {
     if [ -n "$acct_json" ]; then
       local pat
       case "$session" in
+        *obs*) pat="obs" ;;
         *prod*) pat="prod" ;;
         *eng*|*stage*|*smaitik*) pat="eng|stage" ;;
         *lab*) pat="lab" ;;
@@ -706,7 +722,7 @@ _aws_ensure_profile_for_role() {
 
   if [ -z "$region" ]; then
     case "$session" in
-      smaitik|smaitik-prod) region="us-east-2" ;;
+      smaitik|smaitik-prod|smaitik-obs) region="us-east-2" ;;
       *) region="ap-south-1" ;;
     esac
   fi
@@ -881,7 +897,7 @@ _aws_pick_profile() {
   local sel_role="${items[$idx]}"
   local def_region
   case "$target_session" in
-    smaitik|smaitik-prod) def_region="us-east-2" ;;
+    smaitik|smaitik-prod|smaitik-obs) def_region="us-east-2" ;;
     *) def_region="ap-south-1" ;;
   esac
   _aws_ensure_profile_for_role "$target_session" "$sel_role" "$def_region"
@@ -1425,12 +1441,15 @@ aws() {
 
 
       local resolved_sess
-      resolved_sess=$(_aws_resolve_session "$target" "$opt_role")
-      if [ -n "$resolved_sess" ]; then
-        if [ "$resolved_sess" != "$target" ]; then
-          # If target was a full phrase like "smaitic venture engineering", clear opt_role
+      resolved_sess=$(_aws_resolve_session "$target")
+      if [ -z "$resolved_sess" ] && [ -n "$opt_role" ]; then
+        resolved_sess=$(_aws_resolve_session "$target" "$opt_role")
+        if [ -n "$resolved_sess" ]; then
+          # Target was a multi-word phrase like "smaitic venture engineering" or "svpl obs"
           opt_role=""
         fi
+      fi
+      if [ -n "$resolved_sess" ]; then
         local disp_name
         disp_name=$(_aws_get_display_name "$resolved_sess")
         echo "[AWS]: $disp_name"
@@ -1592,6 +1611,7 @@ aws() {
       echo "aws switch [target]         - Interactive switch (profile, access, or direct target)"
       echo "aws default [target]        - Set or view default account/role for newly opened tabs"
       echo "aws-stage [role]           -  Shortcut: switch current tab to Smaitic Venture Stage"
+      echo "aws-obs [role]             -  Shortcut: switch current tab to SVPL Observability"
       echo "aws-prod [role]            -  Shortcut: switch current tab to Smaitic Venture Prod"
       echo "aws login [session]        -  Log into SSO (interactive selector if omitted)."
       echo "aws logout [-a|session]    -  Log out of SSO session (-a to wipe all)."
@@ -1708,5 +1728,6 @@ fi
 
 aws-stage() { aws use stage "$@"; }
 aws-eng() { aws use eng "$@"; }
+aws-obs() { aws use obs "$@"; }
 aws-prod() { aws use prod "$@"; }
 aws-labs() { aws use labs "$@"; }
