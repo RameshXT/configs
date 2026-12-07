@@ -95,9 +95,95 @@ MARKER_END="# <<< custom bashrc bundle <<<"
 if [ ! -f "$AWS_CONFIG_FILE" ]; then
   mkdir -p "$AWS_CONFIG_DIR"
   cp "$SCRIPT_DIR/../assets/aws_config.template" "$AWS_CONFIG_FILE"
+  sed -i 's/\r$//' "$AWS_CONFIG_FILE"
   ui_ok "AWS: Initialized template in ~/.aws/config"
 else
-  ui_ok "AWS: Configuration already exists, skipping template creation"
+  _AWS_MERGE_TMP="$(mktemp)"
+  _AWS_ADDED=$(awk -v out_file="$_AWS_MERGE_TMP" '
+    function norm_hdr(s) {
+      gsub(/\r/, "", s)
+      gsub(/^[ \t]+|[ \t]+$/, "", s)
+      gsub(/[ \t]+/, " ", s)
+      return s
+    }
+    function trim(s) {
+      gsub(/^[ \t]+|[ \t\r\n]+$/, "", s)
+      return s
+    }
+    function flush_tpl(    h) {
+      if (tpl_hdr != "") {
+        h = norm_hdr(tpl_hdr)
+        if (!(h in have) && (tpl_sess == "" || !(tpl_sess in orig_prof_sess))) {
+          have[h] = 1
+          added++
+          add_buf = add_buf "\n" tpl_block
+        }
+        tpl_hdr = ""
+        tpl_block = ""
+        tpl_sess = ""
+      }
+    }
+    NR == FNR {
+      gsub(/\r/, "")
+      if ($0 ~ /^[ \t]*\[[^]]+\][ \t]*$/) {
+        have[norm_hdr($0)] = 1
+      } else if ($0 ~ /^[ \t]*sso_session[ \t]*=/) {
+        val = $0; sub(/^[^=]*=/, "", val)
+        orig_prof_sess[trim(val)] = 1
+      }
+      next
+    }
+    { gsub(/\r/, "") }
+    /^[ \t]*$/ {
+      flush_tpl()
+      pending_comment = ""
+      next
+    }
+    /^[ \t]*#/ {
+      if (tpl_hdr == "") {
+        pending_comment = (pending_comment == "" ? $0 : pending_comment "\n" $0)
+      } else {
+        tpl_block = tpl_block $0 "\n"
+      }
+      next
+    }
+    /^[ \t]*\[[^]]+\][ \t]*$/ {
+      flush_tpl()
+      tpl_hdr = $0
+      tpl_block = (pending_comment != "" ? pending_comment "\n" : "") $0 "\n"
+      tpl_sess = ""
+      pending_comment = ""
+      next
+    }
+    {
+      if (tpl_hdr != "") {
+        if ($0 ~ /^[ \t]*sso_session[ \t]*=/) {
+          val = $0; sub(/^[^=]*=/, "", val)
+          tpl_sess = trim(val)
+        }
+        tpl_block = tpl_block $0 "\n"
+      }
+    }
+    END {
+      flush_tpl()
+      if (added > 0) {
+        printf "%s", add_buf > out_file
+      }
+      print (added + 0)
+    }
+  ' "$AWS_CONFIG_FILE" "$SCRIPT_DIR/../assets/aws_config.template")
+  if [ "${_AWS_ADDED:-0}" -gt 0 ] && [ -s "$_AWS_MERGE_TMP" ]; then
+    cp "$AWS_CONFIG_FILE" "${AWS_CONFIG_FILE}.bak"
+    if [ -s "$AWS_CONFIG_FILE" ] && [ -n "$(tail -c 1 "$AWS_CONFIG_FILE" 2>/dev/null || true)" ]; then
+      echo "" >> "$AWS_CONFIG_FILE"
+    fi
+    cat "$_AWS_MERGE_TMP" >> "$AWS_CONFIG_FILE"
+    ui_ok "AWS: Added ${_AWS_ADDED} missing section(s) to ~/.aws/config (backup: ~/.aws/config.bak)"
+  else
+    ui_ok "AWS: Configuration already up to date"
+  fi
+  rm -f "$_AWS_MERGE_TMP"
+  unset _AWS_MERGE_TMP _AWS_ADDED
 fi
 
 ORG_NAME=$(grep "sso_session =" "$AWS_CONFIG_FILE" | head -n 1 | awk '{print $3}')
