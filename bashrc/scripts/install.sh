@@ -182,6 +182,11 @@ else
   else
     ui_ok "AWS: Configuration already up to date"
   fi
+  if grep -q '^# display_name = SVPL Observability$' "$AWS_CONFIG_FILE" 2>/dev/null; then
+    cp "$AWS_CONFIG_FILE" "${AWS_CONFIG_FILE}.bak"
+    sed -i 's/^# display_name = SVPL Observability$/# display_name = Smaitic Venture Observability/' "$AWS_CONFIG_FILE"
+    ui_ok "AWS: Renamed display_name to Smaitic Venture Observability in ~/.aws/config"
+  fi
   rm -f "$_AWS_MERGE_TMP"
   unset _AWS_MERGE_TMP _AWS_ADDED
 fi

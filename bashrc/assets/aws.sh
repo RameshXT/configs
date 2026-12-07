@@ -12,7 +12,7 @@ _aws_pick_session() {
           smaitic) label="Smaitic Labs" ;;
           smaitik) label="Smaitic Venture Stage" ;;
           smaitik-prod) label="Smaitic Venture Prod" ;;
-          smaitik-obs) label="SVPL Observability" ;;
+          smaitik-obs) label="Smaitic Venture Observability" ;;
           *) label="$name" ;;
         esac
       fi
@@ -164,7 +164,7 @@ _aws_get_display_name() {
     smaitic) echo "Smaitic Labs" ;;
     smaitik) echo "Smaitic Venture Stage" ;;
     smaitik-prod) echo "Smaitic Venture Prod" ;;
-    smaitik-obs) echo "SVPL Observability" ;;
+    smaitik-obs) echo "Smaitic Venture Observability" ;;
     *) echo "$session" ;;
   esac
 }
@@ -1611,7 +1611,7 @@ aws() {
       echo "aws switch [target]         - Interactive switch (profile, access, or direct target)"
       echo "aws default [target]        - Set or view default account/role for newly opened tabs"
       echo "aws-stage [role]           -  Shortcut: switch current tab to Smaitic Venture Stage"
-      echo "aws-obs [role]             -  Shortcut: switch current tab to SVPL Observability"
+      echo "aws-obs [role]             -  Shortcut: switch current tab to Smaitic Venture Observability"
       echo "aws-prod [role]            -  Shortcut: switch current tab to Smaitic Venture Prod"
       echo "aws login [session]        -  Log into SSO (interactive selector if omitted)."
       echo "aws logout [-a|session]    -  Log out of SSO session (-a to wipe all)."

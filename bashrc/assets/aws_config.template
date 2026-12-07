@@ -16,7 +16,7 @@ sso_start_url = https://identitycenter.amazonaws.com/ssoins-6595235dbe91aeb5
 sso_region = ap-south-1
 sso_registration_scopes = sso:account:access
 
-# display_name = SVPL Observability
+# display_name = Smaitic Venture Observability
 [sso-session smaitik-obs]
 sso_start_url = https://identitycenter.amazonaws.com/ssoins-6595235dbe91aeb5
 sso_region = ap-south-1
