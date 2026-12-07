@@ -51,12 +51,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release delete custom-bashrc --yes --cleanup-tag || true
-      - name: Create tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -f custom-bashrc
-          git push origin custom-bashrc --force
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,7 +66,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/RameshXT/configs/main/bashrc/scripts/uninstall.sh | bash
           ```
           EOF
-          gh release create custom-bashrc bashrc.tar.gz --title "custom-bashrc:latest" --notes-file release_notes.md --draft=false
+          gh release create custom-bashrc bashrc.tar.gz --target "${{ github.sha }}" --title "custom-bashrc:latest" --notes-file release_notes.md --draft=false
 
   release-k9s:
     needs: changes
@@ -92,12 +86,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release delete custom-k9s --yes --cleanup-tag || true
-      - name: Create tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -f custom-k9s
-          git push origin custom-k9s --force
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -113,7 +101,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/RameshXT/configs/main/k9s/scripts/uninstall.sh | bash
           ```
           EOF
-          gh release create custom-k9s k9s.tar.gz --title "custom-k9s:latest" --notes-file release_notes.md --draft=false
+          gh release create custom-k9s k9s.tar.gz --target "${{ github.sha }}" --title "custom-k9s:latest" --notes-file release_notes.md --draft=false
 
   release-windows-terminal:
     needs: changes
@@ -133,12 +121,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release delete custom-windows-terminal --yes --cleanup-tag || true
-      - name: Create tag
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -f custom-windows-terminal
-          git push origin custom-windows-terminal --force
       - name: Create GitHub Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -154,4 +136,4 @@ jobs:
           Invoke-RestMethod -Uri "https://raw.githubusercontent.com/RameshXT/configs/main/windows-terminal/scripts/uninstall.ps1" | Invoke-Expression
           ```
           EOF
-          gh release create custom-windows-terminal windows-terminal.tar.gz --title "custom-windows-terminal:latest" --notes-file release_notes.md --draft=false
+          gh release create custom-windows-terminal windows-terminal.tar.gz --target "${{ github.sha }}" --title "custom-windows-terminal:latest" --notes-file release_notes.md --draft=false
